@@ -1813,7 +1813,7 @@ class GlobalBackendmklivestatus implements GlobalBackendInterface
 
         $sticky = $sticky ? '2' : '0';
         $notify = $notify ? '1' : '0';
-        $persist = $notify ? '1' : '0';
+        $persist = $persist ? '1' : '0';
 
         $this->command(
             'ACKNOWLEDGE_'
