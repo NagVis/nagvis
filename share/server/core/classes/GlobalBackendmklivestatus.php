@@ -1772,6 +1772,9 @@ class GlobalBackendmklivestatus implements GlobalBackendInterface
      */
     private function command($cmd)
     {
+        // A line break would end the command and let the rest of $cmd run as
+        // a second Livestatus request. Commands are single line, so join them.
+        $cmd = str_replace(["\r\n", "\r", "\n"], ' ', $cmd);
         return $this->queryLivestatus('COMMAND [' . time() . '] ' . $cmd . "\n", false);
     }
 
