@@ -18,6 +18,13 @@ function dynmap_get_objects($MAPCFG, $p)
 
     $type = $p['dynmap_object_types'];
     $filter = preg_replace('/(\\\\n)+/', "\n", $p['dynmap_object_filter']);
+    // The filter is put into the Livestatus query as is. Only allow filter
+    // lines, so it cannot add other headers like Columns, Stats or Limit.
+    if ($filter !== '' && !preg_match('/^(?:(?:Filter|Or|And|Negate):[^\r\n]*\n)+$/D', $filter)) {
+        throw new NagVisException(l(
+            'Invalid dynmap_object_filter. Only Filter, Or, And and Negate lines are allowed, each ending with \n.'
+        ));
+    }
     foreach ($MAPCFG->getValue(0, 'backend_id') as $backend_id) {
         $ret = $_BACKEND->getBackend($backend_id)->getObjects($type, '', '', $filter);
         // only use the internal names

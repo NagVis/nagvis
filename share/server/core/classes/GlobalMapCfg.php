@@ -727,6 +727,23 @@ class GlobalMapCfg
     }
 
     /**
+     * View parameters from the URL or the user profile end up in Livestatus
+     * queries, where a line break would start a new header line or request.
+     *
+     * @param mixed $val
+     * @return bool
+     */
+    public static function hasLineBreak($val)
+    {
+        foreach ((array)$val as $part) {
+            if (is_string($part) && strpbrk($part, "\r\n") !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Handles
      * a) map config
      * b) user config
@@ -757,6 +774,10 @@ class GlobalMapCfg
                 $val = $_REQUEST[$key];
             }
 
+            if (self::hasLineBreak($val)) {
+                throw new NagVisException(l('Invalid value for parameter [P].', ['P' => $key]));
+            }
+
             if (!$only_customized || ($val != $this->getValue(0, $key))) {
                 return $val;
             }
@@ -764,7 +785,9 @@ class GlobalMapCfg
             // Try to use the user profile
             $USERCFG = new CoreUserCfg();
             $userParams = $USERCFG->getValue('params-' . $this->name);
-            if (isset($userParams[$key])) {
+            // Ignore a stored value with a line break (saved before this was
+            // rejected), so the map still opens and the user can save a new one
+            if (isset($userParams[$key]) && !self::hasLineBreak($userParams[$key])) {
                 return $userParams[$key];
 
             } elseif (!$only_user_supplied) {
