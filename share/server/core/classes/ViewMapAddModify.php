@@ -180,6 +180,17 @@ class ViewMapAddModify
             }
         }
 
+        // View parameters end up in Livestatus queries (see GlobalMapCfg::getSourceParam).
+        // Check them here, because the first two view_params cases below don't
+        // call validateAttributes().
+        if ($this->mode == 'view_params') {
+            foreach ($this->attrs as $key => $val) {
+                if (GlobalMapCfg::hasLineBreak($val)) {
+                    throw new FieldInputError($key, l('Line breaks are not allowed here.'));
+                }
+            }
+        }
+
         // Modification/Creation?
         // The object_id is known on modification. When it is not known 'type' is set
         // to create new objects
