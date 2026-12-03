@@ -1,0 +1,1 @@
+FEAT: Simple formatting tags (e.g. <b>, <i>, <br>) and http(s) or relative links in check output are rendered again in hover menus and labels. The new main configuration option escape_plugin_output=0 renders all HTML. The Checkmk custom variable ESCAPE_PLUGIN_OUTPUT=1 of a host or service still enforces escaping for that object

@@ -313,6 +313,9 @@
             <td>hoverchildssort</td><td>a</td><td>Sortierreihenfolge von Child-Objekten ("s"=Status, "a"=Alphabet)     </td>
         </tr>
         <tr>
+            <td>escape_plugin_output</td><td>1</td><td>HTML in der Check-Ausgabe in Hover-Men&uuml;s und Labels escapen. Einfache Formatierungen (&lt;b&gt;, &lt;i&gt;, &lt;br&gt;, &lt;ul&gt;, ...) und http(s)- oder relative Links werden trotzdem dargestellt. Mit 0 wird s&auml;mtliches HTML dargestellt. Dies kann nur hier gesetzt werden, nicht pro Map oder Objekt. <b>Achtung:</b> Damit kann jeder, der die Check-Ausgabe kontrolliert, Skripte einschleusen. Bei 0 erzwingt die Custom-Variable ESCAPE_PLUGIN_OUTPUT=1 eines Hosts oder Services (Checkmk-Regel "Escape HTML in service output") f&uuml;r dieses Objekt trotzdem das Escapen. Abschalten kann die Custom-Variable das Escapen nicht.</td>
+        </tr>
+        <tr>
             <td>hoverdelay</td><td>0</td><td>Verz&ouml;gerung des Hover-Men&uuml;-Auftretens (in Sekunden)</td>
         </tr>
         <tr>

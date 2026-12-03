@@ -163,7 +163,9 @@ const NagVisStatefulObject = NagVisObject.extend({
             summary_stale: this.conf.summary_stale,
             summary_problem_has_been_acknowledged: this.conf.summary_problem_has_been_acknowledged,
             output: this.conf.output,
-            perfdata: this.conf.perfdata
+            perfdata: this.conf.perfdata,
+            // Decides how the output is rendered
+            escape_plugin_output_var: getEscapePluginOutputVar(this.conf)
         };
     },
 
@@ -253,7 +255,11 @@ const NagVisStatefulObject = NagVisObject.extend({
      * @author	Lars Michelsen <lm@larsmichelsen.com>
      */
     outputOrPerfdataChanged: function () {
-        return this.conf.output != this.last_state.output || this.conf.perfdata != this.last_state.perfdata;
+        return (
+            this.conf.output != this.last_state.output ||
+            this.conf.perfdata != this.last_state.perfdata ||
+            getEscapePluginOutputVar(this.conf) !== this.last_state.escape_plugin_output_var
+        );
     },
 
     // Updates the logical elements of the object
