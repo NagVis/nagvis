@@ -358,6 +358,17 @@ class GlobalBackendmklivestatus implements GlobalBackendInterface
             $query .= "AuthUser: $userName\n";
         }
 
+        // A request ends at the first empty line. A line break in a value put
+        // into the query (e.g. a host name from the URL) could end it early and
+        // make Livestatus run the rest as a second request, even a COMMAND.
+        // Queries built here never contain an empty line or a carriage return.
+        if (strpos($query, "\n\n") !== false || strpos($query, "\r") !== false) {
+            throw new BackendInvalidResponse(l(
+                'Refusing to send a Livestatus query with a line break in a value to backend [BACKENDID].',
+                ['BACKENDID' => $this->backendId]
+            ));
+        }
+
         // Query to get a json formated array back
         // Use KeepAlive with fixed16 header
         if ($response) {
