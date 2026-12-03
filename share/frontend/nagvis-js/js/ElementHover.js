@@ -26,8 +26,10 @@ const g_hover_template_childs = {};
 const g_hover_urls = {};
 let g_hover_open = null;
 
-// State output macros are pre-encoded by the server and get their own escaping
-const g_hover_state_output_macros = new Set(["obj_output", "obj_summary_output", "obj_perfdata"]);
+// State output macros are pre-encoded by the server and get their own escaping.
+// The check output may additionally contain allowlisted HTML.
+const g_hover_output_macros = new Set(["obj_output", "obj_summary_output"]);
+const g_hover_state_output_macros = new Set(["obj_perfdata"]);
 
 // The custom macros come from the backend definitions in the main config, which
 // only admins can edit, and are meant to hold HTML or URLs
@@ -35,10 +37,12 @@ const g_hover_raw_macros = new Set(["custom_1", "custom_2", "custom_3"]);
 
 // Escapes a hover macro value before it is inserted into the menu HTML. Every
 // macro is escaped except the language strings and the custom macros, so newly
-// added macros are safe by default.
-function escapeHoverMacro(name, value) {
+// added macros are safe by default. conf is the configuration of the object
+// the check output belongs to, see renderPluginOutput().
+function escapeHoverMacro(name, value, conf) {
     if (value === null || value === undefined) return "";
     if (name.startsWith("lang_") || g_hover_raw_macros.has(name)) return value;
+    if (g_hover_output_macros.has(name)) return renderPluginOutput(value, conf);
     if (g_hover_state_output_macros.has(name)) return escapeStateOutput(value);
     return htmlspecialchars(value);
 }
@@ -519,7 +523,7 @@ const ElementHover = Element.extend({
         template_html = template_html.replace(/\[(\w*)\]/g, function () {
             // The child display_name is pre-encoded by the server just like the output
             if (arguments[1] === "obj_display_name") return escapeStateOutput(oMacros.obj_display_name);
-            return escapeHoverMacro(arguments[1], oMacros[arguments[1]]);
+            return escapeHoverMacro(arguments[1], oMacros[arguments[1]], member_obj.conf);
         });
         return template_html;
     },
@@ -597,8 +601,11 @@ const ElementHover = Element.extend({
         // "[name]" text for tokens that are not actual macros, while still
         // replacing defined macros that legitimately hold an empty value.
         // All values are escaped to prevent XSS via check output.
+        const conf = this.obj.conf;
         template_html = template_html.replace(/\[(\w*)\]/g, function (match, name) {
-            return Object.prototype.hasOwnProperty.call(oMacros, name) ? escapeHoverMacro(name, oMacros[name]) : match;
+            return Object.prototype.hasOwnProperty.call(oMacros, name)
+                ? escapeHoverMacro(name, oMacros[name], conf)
+                : match;
         });
         return template_html;
     },
@@ -738,9 +745,10 @@ const ElementHover = Element.extend({
         }
 
         // Loop and replace all normal macros
+        const conf = this.obj.conf;
         this.template_html = this.template_html.replace(/\[(\w*)\]/g, function () {
             const name = arguments[1];
-            return oMacros[name] ? escapeHoverMacro(name, oMacros[name]) : "[" + name + "]";
+            return oMacros[name] ? escapeHoverMacro(name, oMacros[name], conf) : "[" + name + "]";
         });
 
         // Re-add the clean child code

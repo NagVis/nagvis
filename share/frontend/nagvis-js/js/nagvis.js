@@ -806,6 +806,155 @@ function escapeStateOutput(sStr) {
         .replace(/&lt;br \/&gt;/g, "<br />");
 }
 
+// Allowed tags in check output, like in Checkmk: void tags, formatting tags
+// without attributes, closing tags and links. The server encodes " as &quot;
+// and ' as &#145;.
+const g_output_tags =
+    /&lt;(br|hr)(?: \/)?&gt;|&lt;(h1|h2|b|tt|i|u|nobr|pre|sup|p|li|ul|ol)&gt;|&lt;\/(h1|h2|b|tt|i|u|nobr|pre|sup|p|li|ul|ol|a)&gt;|&lt;a href=(&quot;|&#145;)((?:(?!\4).)*)\4(?: target=(&quot;|&#145;)((?:(?!\6).)*)\6)?&gt;/g;
+
+const g_url_entities = { quot: '"', amp: "&", lt: "<", gt: ">", apos: "'" };
+
+// Decodes the entities of a link URL in check output. Only entities with a
+// semicolon are decoded: a browser keeps "&region=" in a URL, but a generic
+// decoder would turn "&reg" into "®". Security does not depend on decoding
+// like the browser: the result is checked and then written with every "&"
+// escaped, so the browser gets exactly the checked string.
+function decodeHtmlEntities(sStr) {
+    return sStr.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(quot|amp|lt|gt|apos));/gi, (match, dec, hex, name) => {
+        if (name) return g_url_entities[name.toLowerCase()];
+        const codePoint = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
+        return codePoint > 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : "\uFFFD";
+    });
+}
+
+// Percent-encodes a character of a URL. encodeURIComponent() keeps ' and
+// throws on lone surrogates.
+function encodeUrlChar(c) {
+    if (c === "'") return "%27";
+    try {
+        return encodeURIComponent(c);
+    } catch (e) {
+        // A lone surrogate is no valid character
+        return "";
+    }
+}
+
+// Returns the start tag of a link in check output or null when the URL is
+// not allowed. The tag contains no quotes, so it stays inert when a custom
+// template puts the output into a quoted attribute.
+function sanitizeOutputLink(href, target) {
+    // The browser decodes entities before it looks at the URL
+    // ("javascript&#58;..."), ignores leading and trailing whitespace and
+    // control characters and drops tabs and newlines anywhere.
+    // The server encodes ' as &#145;, which would decode to a typographic
+    // quote. \uE000 marks literal &lt; and &gt;, see sanitizeStateOutput().
+    href = decodeHtmlEntities(href.replace(/&#145;/g, "'").replace(/\uE000/g, ""))
+        .replace(/[\t\n\r]/g, "")
+        // eslint-disable-next-line no-control-regex -- matching control characters is the point
+        .replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, "");
+    // Only http(s) and relative URLs. A scheme ends at the first ":" before
+    // any "/", "?" or "#".
+    const scheme = /^([^/?#]*):/.exec(href);
+    if (scheme && !/^https?$/i.test(scheme[1])) return null;
+    // Unquoted attribute value. Percent-encode everything except the URL
+    // characters needed in practice: no whitespace or quotes, which would end
+    // the attribute, and no "[" or "]", which would be replaced by later macro
+    // passes (e.g. [perfdata] in labels) with values containing spaces.
+    href = href.replace(/[^A-Za-z0-9\-._~:/?#@!$&()*+,;=%]/gu, encodeUrlChar).replace(/&/g, "&amp;");
+    let html = "<a href=" + (href === "" ? "#" : href);
+    if (target !== undefined) {
+        target = decodeHtmlEntities(target.replace(/\uE000/g, ""));
+        if (!/^[\w-]+$/.test(target)) return null;
+        html += " target=" + target;
+    }
+    return html + " rel=noreferrer>";
+}
+
+/**
+ * Escapes state output like escapeStateOutput(), but keeps simple formatting
+ * tags and http(s) or relative links, the same way Checkmk does by default.
+ * Tags with any other attributes stay escaped text. The kept tags are closed
+ * within the output, so formatting does not leak into the rest of the
+ * template, but block tags can still end an enclosing <p> of the template.
+ * They contain no quotes, so the result is as safe as escapeStateOutput() in
+ * element content and quoted attributes.
+ */
+// Tags which end an open <p>, like the HTML parser does it
+const g_output_closes_p = new Set(["p", "ul", "ol", "li", "h1", "h2", "pre", "hr"]);
+
+function sanitizeStateOutput(sStr) {
+    const open = [];
+    // Closes the open tags from the given index on
+    const closeFrom = (index) =>
+        open
+            .splice(index)
+            .reverse()
+            .map((t) => "</" + t + ">")
+            .join("");
+    // Closes the last open tag of the given name and everything opened after it
+    const close = (tag) => (open.includes(tag) ? closeFrom(open.lastIndexOf(tag)) : "");
+    // A plugin printing "&lt;b&gt;" wants to show the text "<b>". Keep that
+    // apart from the "&lt;" escapeStateOutput() produces for a real tag.
+    // A private use character marks them until the tags are converted. A
+    // printed "&lt;br /&gt;" has always been a line break, so it stays one.
+    sStr = (sStr || "").replace(/&lt;br \/&gt;/g, "<br />").replace(/&(lt|gt);/g, "&\uE000$1;");
+    const html = escapeStateOutput(sStr).replace(
+        g_output_tags,
+        (match, voidTag, startTag, endTag, quote, href, targetQuote, target) => {
+            // The browser would end an open <p> itself and turn our </p> into
+            // an extra empty paragraph
+            const prefix = g_output_closes_p.has(voidTag || startTag) ? close("p") : "";
+            if (voidTag) return prefix + "<" + voidTag + ">";
+            if (startTag) {
+                open.push(startTag);
+                return prefix + "<" + startTag + ">";
+            }
+            if (endTag) return open.includes(endTag) ? close(endTag) : match;
+            const link = sanitizeOutputLink(href, target);
+            if (link === null) return match;
+            // Links can not be nested, the browser would close the open one
+            // and the extra </a> would close a link of the template
+            const closeLink = close("a");
+            open.push("a");
+            return closeLink + link;
+        }
+    );
+    return html.replace(/&\uE000(lt|gt);/g, "&$1;") + closeFrom(0);
+}
+
+/**
+ * Whether HTML in check output has to be escaped. Raw HTML allows script
+ * injection, so it can only be enabled with escape_plugin_output=0 in the main
+ * configuration, which only admins can edit. The
+ * ESCAPE_PLUGIN_OUTPUT custom variable of a host or service (Checkmk ruleset
+ * "Escape HTML in service output") can enforce escaping for single objects,
+ * but can not disable it.
+ */
+function shallEscapePluginOutput(option, customVar) {
+    if (option !== "0" && option !== 0 && option !== false) return true;
+    return customVar === "1";
+}
+
+// Returns the ESCAPE_PLUGIN_OUTPUT custom variable of an object, if any
+function getEscapePluginOutputVar(conf) {
+    return conf && conf.custom_variables ? conf.custom_variables.ESCAPE_PLUGIN_OUTPUT : undefined;
+}
+
+/**
+ * Renders check output for inclusion into HTML. Only allowlisted tags are
+ * kept, unless escaping has been disabled. conf is the configuration of the
+ * object the output belongs to, for its ESCAPE_PLUGIN_OUTPUT custom variable.
+ */
+function renderPluginOutput(sStr, conf) {
+    if (sStr === null || sStr === undefined) return "";
+    const option = oGeneralProperties ? oGeneralProperties.escape_plugin_output : undefined;
+    const customVar = getEscapePluginOutputVar(conf);
+    // The server encodes quotes as entities, which breaks quoted attributes
+    // of raw HTML (&#145; even decodes to a typographic quote)
+    if (!shallEscapePluginOutput(option, customVar)) return sStr.replace(/&quot;/g, '"').replace(/&#145;/g, "'");
+    return sanitizeStateOutput(sStr);
+}
+
 /**
  * Function to dumping arrays/objects in javascript for debugging purposes
  * Taken from http://refactormycode.com/codes/226-recursively-dump-an-object

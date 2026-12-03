@@ -655,6 +655,13 @@ class GlobalMainCfg
                     'depends_value' => 1,
                     'match' => MATCH_INTEGER
                 ],
+                'escape_plugin_output' => [
+                    'must' => 0,
+                    'editable' => 1,
+                    'default' => '1',
+                    'field_type' => 'boolean',
+                    'match' => MATCH_BOOLEAN
+                ],
                 'hoverchildsshow' => [
                     'must' => 0,
                     'editable' => 1,
@@ -2772,6 +2779,7 @@ class GlobalMainCfg
             'path_server' => $this->getValue('paths', 'htmlbase') . '/server/core/ajax_handler.php',
             'internal_title' => $this->getValue('internal', 'title'),
             'header_show_states' => intval($this->getValue('defaults', 'header_show_states')),
+            'escape_plugin_output' => intval($this->getValue('defaults', 'escape_plugin_output')),
             'zoom_scale_objects' => intval($this->getValue('defaults', 'zoom_scale_objects')),
             'worldmap_tiles_url' => $this->getValue('global', 'worldmap_tiles_url'),
             'worldmap_tiles_attribution' => $this->getValue('global', 'worldmap_tiles_attribution'),

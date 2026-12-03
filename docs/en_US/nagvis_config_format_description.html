@@ -420,6 +420,9 @@
         <td> hoverchildssort </td><td> a </td><td>Sort method of the child objects (available: "s": state, "a": alphabet, "k": keep original order)</td>
         </tr>
         <tr>
+        <td> escape_plugin_output </td><td> 1 </td><td>Escape HTML in check output shown in hover menus and labels. Simple formatting tags (&lt;b&gt;, &lt;i&gt;, &lt;br&gt;, &lt;ul&gt;, ...) and http(s) or relative links are rendered anyway. Set to 0 to render all HTML. This can only be set here, not per map or object. <b>Warning:</b> This allows anyone who controls check output to inject scripts. When set to 0, the custom variable ESCAPE_PLUGIN_OUTPUT=1 of a host or service (Checkmk ruleset "Escape HTML in service output") still enforces escaping for that object. The custom variable can not disable escaping on its own.</td>
+        </tr>
+        <tr>
         <td> hoverdelay </td><td> 0 </td><td>Delay of hover menu appearance in seconds</td>
         </tr>
         <tr>

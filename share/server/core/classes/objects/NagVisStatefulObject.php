@@ -787,6 +787,21 @@ class NagVisStatefulObject extends NagVisObject
     }
 
     /**
+     * Returns the ESCAPE_PLUGIN_OUTPUT custom variable (set by the Checkmk
+     * ruleset "Escape HTML in service output") as custom variables array
+     *
+     * @return array
+     */
+    private function getEscapePluginOutputVar()
+    {
+        $vars = val($this->state, CUSTOM_VARS);
+        if (is_array($vars) && isset($vars['ESCAPE_PLUGIN_OUTPUT'])) {
+            return ['ESCAPE_PLUGIN_OUTPUT' => $vars['ESCAPE_PLUGIN_OUTPUT']];
+        }
+        return [];
+    }
+
+    /**
      * Is called when an object should only be displayed as child
      * e.g. in hover menus. There are much less macros needed for this.
      *
@@ -802,7 +817,9 @@ class NagVisStatefulObject extends NagVisObject
             'summary_in_downtime' => $this->sum[DOWNTIME],
             'summary_problem_has_been_acknowledged' => $this->sum[ACK],
             'summary_stale' => $this->isStale(true),
-            'summary_output' => $this->escapeStringForJson($this->sum[OUTPUT])
+            'summary_output' => $this->escapeStringForJson($this->sum[OUTPUT]),
+            // Only the custom variable which decides about HTML in the output
+            'custom_variables' => $this->getEscapePluginOutputVar(),
         ];
     }
 
