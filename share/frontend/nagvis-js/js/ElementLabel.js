@@ -21,6 +21,52 @@
  *
  *****************************************************************************/
 
+// Truncates label HTML to maxlen visible characters, keeping the markup. Cutting
+// the markup string would count tags and entities and could leave tags open.
+// Template content is inert, so no scripts run and no images load. Unlike a
+// parsed document it keeps <style> and similar tags in place.
+function truncateLabelHtml(html, maxlen) {
+    // The visible text can not be longer than the markup
+    if (html.length <= maxlen) return html;
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const content = template.content;
+    const walker = content.ownerDocument.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
+        acceptNode: (node) =>
+            ["SCRIPT", "STYLE", "TEMPLATE"].includes(node.parentNode.nodeName)
+                ? NodeFilter.FILTER_REJECT
+                : NodeFilter.FILTER_ACCEPT
+    });
+    const texts = [];
+    let length = 0;
+    let node;
+    while ((node = walker.nextNode())) {
+        texts.push(node);
+        length += node.data.length;
+    }
+    if (length <= maxlen) return html;
+
+    // Like before: maxlen - 2 characters followed by "..."
+    let budget = Math.max(0, maxlen - 2);
+    for (const text of texts) {
+        if (text.data.length < budget) {
+            budget -= text.data.length;
+            continue;
+        }
+        // Do not split a surrogate pair
+        let cut = budget;
+        if (cut > 0 && /[\uD800-\uDBFF]/.test(text.data[cut - 1])) cut--;
+        // Drop everything after the cut, also elements like <br>
+        const range = content.ownerDocument.createRange();
+        range.setStart(text, cut);
+        range.setEnd(content, content.childNodes.length);
+        range.deleteContents();
+        text.data += "...";
+        break;
+    }
+    return template.innerHTML;
+}
+
 const ElementLabel = Element.extend({
     label_text: null,
 
@@ -128,7 +174,7 @@ const ElementLabel = Element.extend({
 
         // Replace static macros in label_text when needed
         if (text && text !== "") {
-            const output = escapeStateOutput(this.obj.conf.output);
+            const output = renderPluginOutput(this.obj.conf.output, this.obj.conf);
             text = text.replace(getRegEx("output", "\\[output\\]", "g"), () => output);
 
             if (this.obj.conf.type == "service" || this.obj.conf.type == "host") {
@@ -137,9 +183,8 @@ const ElementLabel = Element.extend({
             }
         }
 
-        // Drop a trailing entity or tag which has been cut in half by the truncation
-        if (this.obj.conf.label_maxlen > 0 && text.length > this.obj.conf.label_maxlen)
-            text = text.substr(0, this.obj.conf.label_maxlen - 2).replace(/&[^;\s]*$|<[^>]*$/, "") + "...";
+        // Truncate the visible text, not the markup
+        if (this.obj.conf.label_maxlen > 0) text = truncateLabelHtml(text, this.obj.conf.label_maxlen);
 
         return text;
     },

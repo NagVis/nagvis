@@ -784,7 +784,8 @@ const ElementLine = Element.extend({
     },
 
     addWeathermapLineError: function (e) {
-        this.obj.conf.summary_output += " (Weathermap Line Error: " + e + ")";
+        // summary_output is rendered as check output, so escape the message
+        this.obj.conf.summary_output += " (Weathermap Line Error: " + htmlspecialchars(e) + ")";
     },
 
     calcWeathermapColor: function (id) {

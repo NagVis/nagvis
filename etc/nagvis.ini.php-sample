@@ -280,6 +280,13 @@
 ;hovertemplate="default"
 ; hover menu open delay (seconds)
 ;hoverdelay=0
+; Escape HTML in check output shown in hover menus and labels. Simple
+; formatting tags (e.g. <b>, <i>, <br>) and http(s) or relative links are
+; rendered anyway.
+; Setting this to 0 renders all HTML, which allows script injection via check
+; output. When set to 0, the Checkmk custom variable ESCAPE_PLUGIN_OUTPUT=1 of a
+; host or service still enforces escaping for that object.
+;escape_plugin_output=1
 ; show children in hover menus
 ;hoverchildsshow=1
 ; limit shown child objects to n
