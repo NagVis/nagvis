@@ -162,23 +162,7 @@ class ViewMapAddModify
 
         // Only block when an HTML field (e.g. textbox "text") is actually
         // changed, so regular map editing works without editHtml (CVE-2024-47090).
-        global $AUTHORISATION;
-        if (!$AUTHORISATION->isPermitted('Map', 'editHtml', '*')) {
-            $attrDefs = $this->MAPCFG->getValidObjectType($this->object_type);
-            foreach ($this->attrs as $key => $val) {
-                if (!isset($attrDefs[$key]['field_type']) || $attrDefs[$key]['field_type'] !== 'textarea') {
-                    continue;
-                }
-
-                $current = ($this->object_id !== null && $this->MAPCFG->objExists($this->object_id))
-                    ? $this->MAPCFG->getValue($this->object_id, $key, true)
-                    : null;
-
-                if ($val !== $current) {
-                    throw new NagVisException(l('Cannot edit HTML. Please contact your administrator'));
-                }
-            }
-        }
+        $this->MAPCFG->assertHtmlEditAllowed($this->object_id, $this->object_type, $this->attrs);
 
         // View parameters end up in Livestatus queries (see GlobalMapCfg::getSourceParam).
         // Check them here, because the first two view_params cases below don't

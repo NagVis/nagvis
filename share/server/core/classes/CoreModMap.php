@@ -334,6 +334,11 @@ class CoreModMap extends CoreModule
             throw new NagVisException(l('The object does not exist.'));
         }
 
+        // Changing HTML attributes needs editHtml, also via this action. Check
+        // the HTML attributes of all types: the object may be a template, which
+        // applies to every type, and the request may change the type itself.
+        $MAPCFG->assertHtmlEditAllowed($a['id'], null, $a['opts']);
+
         // set options in the array
         foreach ($a['opts'] as $key => $val) {
             $MAPCFG->setValue($a['id'], $key, $val);

@@ -82,11 +82,16 @@ class ViewMapManageTmpl
                     }
                 }
 
+                // Templates apply to all object types, e.g. a textbox "text"
+                $MAPCFG->assertHtmlEditAllowed(null, null, $options);
+
                 // append a new object definition to the map configuration
                 $MAPCFG->addElement('template', $options, true);
                 success(l('The template has been created.'));
             } catch (FieldInputError $e) {
                 form_error($e->field, $e->msg);
+            } catch (NagVisException $e) {
+                form_error(null, $e->message());
             } catch (Exception $e) {
                 if (isset($e->msg)) {
                     form_error(null, $e->msg);
@@ -189,6 +194,9 @@ class ViewMapManageTmpl
                         $options[$key] = $val;
                     }
                 }
+
+                // Templates apply to all object types, e.g. a textbox "text"
+                $MAPCFG->assertHtmlEditAllowed($obj_id, null, $save_options);
 
                 $MAPCFG->updateElement($obj_id, $save_options, true);
                 success(l('The template has been modified.'));
