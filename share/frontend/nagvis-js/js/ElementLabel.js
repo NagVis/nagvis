@@ -84,18 +84,26 @@ const ElementLabel = Element.extend({
             }
 
             // The label is rendered as HTML, so object derived values are escaped
-            const name = htmlspecialchars(objName);
-            const alias = htmlspecialchars(this.obj.conf.alias);
+            const name = escapeLabelMacro(objName);
+            const alias = escapeLabelMacro(this.obj.conf.alias);
             this.label_text = this.label_text.replace(getRegEx("name", "\\[name\\]", "g"), () => name);
             this.label_text = this.label_text.replace(getRegEx("alias", "\\[alias\\]", "g"), () => alias);
 
             if (this.obj.conf.type == "service") {
-                const service_description = htmlspecialchars(this.obj.conf.service_description);
+                const service_description = escapeLabelMacro(this.obj.conf.service_description);
                 this.label_text = this.label_text.replace(
                     getRegEx("service_description", "\\[service_description\\]", "g"),
                     () => service_description
                 );
             }
+
+            // The label text itself may contain HTML. Only the simple tags
+            // allowed in check output are rendered (CMK-42305). Doing this
+            // after the macros above keeps them working in link URLs. The
+            // state based macros are replaced later in getText() with
+            // values that are already sanitized. They do not work in link
+            // URLs, which are percent-encoded including "[" and "]".
+            this.label_text = sanitizeLabelHtml(this.label_text);
         }
     },
 

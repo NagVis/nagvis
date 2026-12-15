@@ -808,9 +808,9 @@ function escapeStateOutput(sStr) {
 
 // Allowed tags in check output, like in Checkmk: void tags, formatting tags
 // without attributes, closing tags and links. The server encodes " as &quot;
-// and ' as &#145;.
+// and ' as &#145;, sanitizeLabelHtml() encodes ' as &#39;.
 const g_output_tags =
-    /&lt;(br|hr)(?: \/)?&gt;|&lt;(h1|h2|b|tt|i|u|nobr|pre|sup|p|li|ul|ol)&gt;|&lt;\/(h1|h2|b|tt|i|u|nobr|pre|sup|p|li|ul|ol|a)&gt;|&lt;a href=(&quot;|&#145;)((?:(?!\4).)*)\4(?: target=(&quot;|&#145;)((?:(?!\6).)*)\6)?&gt;/g;
+    /&lt;(br|hr)(?: \/)?&gt;|&lt;(h1|h2|b|tt|i|u|nobr|pre|sup|p|li|ul|ol)&gt;|&lt;\/(h1|h2|b|tt|i|u|nobr|pre|sup|p|li|ul|ol|a)&gt;|&lt;a href=(&quot;|&#145;|&#39;)((?:(?!\4).)*)\4(?: target=(&quot;|&#145;|&#39;)((?:(?!\6).)*)\6)?&gt;/g;
 
 const g_url_entities = { quot: '"', amp: "&", lt: "<", gt: ">", apos: "'" };
 
@@ -920,6 +920,43 @@ function sanitizeStateOutput(sStr) {
         }
     );
     return html.replace(/&\uE000(lt|gt);/g, "&$1;") + closeFrom(0);
+}
+
+/**
+ * Renders the label_text of an object for inclusion into HTML. Any user who
+ * may edit a map can set it, so it gets the same allowlist as check output:
+ * simple formatting tags and http(s) or relative links are rendered,
+ * everything else is shown as text. Entities like &nbsp; are kept.
+ */
+function sanitizeLabelHtml(sStr) {
+    if (sStr === null || sStr === undefined) return "";
+    const html = String(sStr)
+        // Labels were raw HTML before, so accept the usual spellings of the
+        // allowed tags: any case of the tag name and of href/target, and
+        // <br/>, <hr/>. This only changes case and spaces, the allowlist below
+        // still decides what is rendered.
+        .replace(
+            /<(\/?)(h1|h2|b|tt|i|u|nobr|pre|sup|p|li|ul|ol|a|br|hr)(?=[\s/>])/gi,
+            (match, slash, tag) => "<" + slash + tag.toLowerCase()
+        )
+        .replace(/<(br|hr)\s*\/>/g, "<$1 />")
+        .replace(/<a\s[^<>]*/g, (tag) => tag.replace(/\s(href|target)=/gi, (attr) => attr.toLowerCase()))
+        // sanitizeStateOutput() expects quotes encoded like the server does it
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    return sanitizeStateOutput(html);
+}
+
+/**
+ * Escapes an object derived value (e.g. [name]) for a label before
+ * sanitizeLabelHtml(). Quotes get other entities than the ones
+ * sanitizeLabelHtml() uses as link delimiters, so a quote in the value does
+ * not end a link URL early. In the URL they are decoded and percent-encoded.
+ */
+function escapeLabelMacro(sStr) {
+    return htmlspecialchars(sStr)
+        .replace(/&quot;/g, "&#x22;")
+        .replace(/&#39;/g, "&#x27;");
 }
 
 /**

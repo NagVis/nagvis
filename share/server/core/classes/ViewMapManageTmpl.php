@@ -82,6 +82,9 @@ class ViewMapManageTmpl
                     }
                 }
 
+                // Templates apply to all object types, e.g. a textbox "text"
+                $MAPCFG->assertHtmlEditAllowed(null, null, $options);
+
                 // append a new object definition to the map configuration
                 $MAPCFG->addElement('template', $options, true);
                 success(l('The template has been created.'));
@@ -189,6 +192,9 @@ class ViewMapManageTmpl
                         $options[$key] = $val;
                     }
                 }
+
+                // Templates apply to all object types, e.g. a textbox "text"
+                $MAPCFG->assertHtmlEditAllowed($obj_id, null, $save_options);
 
                 $MAPCFG->updateElement($obj_id, $save_options, true);
                 success(l('The template has been modified.'));

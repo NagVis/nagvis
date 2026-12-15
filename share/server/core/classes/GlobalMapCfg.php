@@ -2106,6 +2106,50 @@ class GlobalMapCfg
     }
 
     /**
+     * Throws when the current user lacks the editHtml permission and the given
+     * attributes would change an HTML attribute (e.g. the textbox "text").
+     * Unchanged values are accepted, so regular map editing keeps working
+     * without editHtml (CVE-2024-47090).
+     *
+     * @param string|int|null $objectId Object to modify, null for a new object
+     * @param string|null $type Object type, null to check the HTML attributes
+     *                          of all types (e.g. for templates)
+     * @param array $attrs Attributes to set
+     * @return void
+     * @throws NagVisException
+     */
+    public function assertHtmlEditAllowed($objectId, $type, $attrs)
+    {
+        global $AUTHORISATION;
+        if ($AUTHORISATION->isPermitted('Map', 'editHtml', '*')) {
+            return;
+        }
+
+        $types = $type !== null && isset(self::$validConfig[$type])
+            ? [self::$validConfig[$type]]
+            : self::$validConfig;
+        foreach ($attrs as $key => $val) {
+            $isHtml = false;
+            foreach ($types as $attrDefs) {
+                if (isset($attrDefs[$key]['field_type']) && $attrDefs[$key]['field_type'] === 'textarea') {
+                    $isHtml = true;
+                    break;
+                }
+            }
+            if (!$isHtml) {
+                continue;
+            }
+
+            $current = ($objectId !== null && $this->objExists($objectId))
+                ? $this->getValue($objectId, $key, true)
+                : null;
+            if ($val !== $current) {
+                throw new NagVisException(l('Cannot edit HTML. Please contact your administrator'));
+            }
+        }
+    }
+
+    /**
      * Returns the name of the list function for the given map config option
      *
      * @param string $type
