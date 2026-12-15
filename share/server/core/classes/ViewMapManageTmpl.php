@@ -90,6 +90,8 @@ class ViewMapManageTmpl
                 success(l('The template has been created.'));
             } catch (FieldInputError $e) {
                 form_error($e->field, $e->msg);
+            } catch (NagVisException $e) {
+                form_error(null, $e->message());
             } catch (Exception $e) {
                 if (isset($e->msg)) {
                     form_error(null, $e->msg);

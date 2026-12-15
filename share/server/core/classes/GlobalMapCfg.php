@@ -2111,6 +2111,11 @@ class GlobalMapCfg
      * Unchanged values are accepted, so regular map editing keeps working
      * without editHtml (CVE-2024-47090).
      *
+     * The map file is written as "key=value" lines and read back with trimmed
+     * keys, so a key like "text " or a value with a line break followed by
+     * "text=..." would still set an HTML attribute. Without editHtml, keys
+     * must therefore be plain names and values must not contain line breaks.
+     *
      * @param string|int|null $objectId Object to modify, null for a new object
      * @param string|null $type Object type, null to check the HTML attributes
      *                          of all types (e.g. for templates)
@@ -2129,6 +2134,13 @@ class GlobalMapCfg
             ? [self::$validConfig[$type]]
             : self::$validConfig;
         foreach ($attrs as $key => $val) {
+            if (!preg_match('/^[A-Za-z0-9_]+$/', (string)$key)) {
+                throw new NagVisException(l('Invalid attribute name.'));
+            }
+            if (self::hasLineBreak($val)) {
+                throw new NagVisException(l('Line breaks are not allowed here.'));
+            }
+
             $isHtml = false;
             foreach ($types as $attrDefs) {
                 if (isset($attrDefs[$key]['field_type']) && $attrDefs[$key]['field_type'] === 'textarea') {
